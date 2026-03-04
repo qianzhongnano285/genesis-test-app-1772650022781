@@ -1,0 +1,36 @@
+name: Deploy to Cloud Run
+on:
+  push:
+    branches: [ main ]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Google Auth
+      uses: google-github-actions/auth@v2
+      with:
+        credentials_json: ${{ secrets.GCP_SA_KEY }}
+    - name: Set up Cloud SDK
+      uses: google-github-actions/setup-gcloud@v2
+      with:
+        project_id: protean-brook-461307-b8
+    - name: Configure Docker
+      run: gcloud auth configure-docker --quiet
+    - name: Build and Push Image
+      run: |
+        IMAGE="gcr.io/protean-brook-461307-b8/genesis-test-app-1772650022781:${{ github.sha }}"
+        docker build -t "$IMAGE" .
+        docker push "$IMAGE"
+    - name: Deploy to Cloud Run
+      id: deploy
+      run: |
+        gcloud run deploy genesis-test-app-1772650022781 \
+          --image "gcr.io/protean-brook-461307-b8/genesis-test-app-1772650022781:${{ github.sha }}" \
+          --region us-central1 \
+          --platform managed \
+          --allow-unauthenticated \
+          --port 8080 \
+          --quiet
+        URL=$(gcloud run services describe genesis-test-app-1772650022781 --region us-central1 --format 'value(status.url)' 2>/dev/null || echo "")
+        echo "::notice::Deployed to: $URL"
